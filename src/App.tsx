@@ -1,5 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
+import {
+  browserPopupRedirectResolver,
+  getRedirectResult,
+  onAuthStateChanged,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut,
+} from 'firebase/auth';
 import { auth, googleProvider } from './firebase';
 import {
   DEFAULT_FEES,
@@ -239,6 +246,7 @@ export default function App() {
   // Firebase Google Auth & Cloud Sync State
   const [authUser, setAuthUser] = useState<AuthUserProfile | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [signingIn, setSigningIn] = useState(false);
 
   // Refs to access latest local state during first-time cloud migration
   const localSnapshotRef = useRef({
@@ -280,8 +288,26 @@ export default function App() {
     }
   }, [trades, accounts, stacks, ledger, reviews, feeSchedule, strategyTags]);
 
-  // Listen to Firebase Auth state changes
+  // Listen to Firebase Auth state changes & complete any standalone redirect sign-in
   useEffect(() => {
+    void getRedirectResult(auth)
+      .then((res) => {
+        if (res?.user) {
+          notify(
+            `Signed in with Google as ${res.user.displayName || res.user.email || 'Trader'}`
+          );
+        }
+      })
+      .catch((err: unknown) => {
+        const code =
+          typeof err === 'object' && err && 'code' in err
+            ? String((err as { code?: unknown }).code || '')
+            : '';
+        if (code && code !== 'auth/no-auth-event') {
+          console.error('[Google Sign-In Redirect]', code, err);
+        }
+      });
+
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       if (user) {
         setAuthUser({
@@ -448,23 +474,91 @@ export default function App() {
   const [csvUploadPlatform, setCsvUploadPlatform] = useState<string>('Auto');
   const [loadedFiles, setLoadedFiles] = useState<LoadedFileRecord[]>([]);
 
-  const notify = (msg: string) => {
+  const notify = (msg: string, durationMs = 3500) => {
     setToastMsg(msg);
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToastMsg(null), 3500);
+    toastTimerRef.current = window.setTimeout(() => setToastMsg(null), durationMs);
   };
 
   const handleGoogleSignIn = async () => {
+    if (signingIn) return;
+    setSigningIn(true);
     try {
-      const res = await signInWithPopup(auth, googleProvider);
+      const res = await signInWithPopup(
+        auth,
+        googleProvider,
+        browserPopupRedirectResolver
+      );
       notify(
         `Signed in with Google as ${res.user.displayName || res.user.email || 'Trader'}`
       );
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Google sign-in cancelled';
-      if (!msg.includes('popup-closed-by-user')) {
-        notify('Unable to complete Google sign-in. Please allow popups and try again.');
+    } catch (err: unknown) {
+      const code =
+        typeof err === 'object' && err && 'code' in err
+          ? String((err as { code?: unknown }).code || '')
+          : '';
+      const rawMsg = err instanceof Error ? err.message : String(err || '');
+      console.error('[Google Sign-In]', code, err);
+
+      if (
+        code === 'auth/popup-closed-by-user' ||
+        code === 'auth/cancelled-popup-request'
+      ) {
+        return;
       }
+
+      if (code === 'auth/unauthorized-domain' || rawMsg.includes('unauthorized-domain')) {
+        const host = window.location.hostname || 'this domain';
+        notify(
+          `Google Sign-In blocked: add "${host}" in Firebase Console → Authentication → Settings → Authorized domains.`,
+          9000
+        );
+        return;
+      }
+
+      if (
+        code === 'auth/popup-blocked' ||
+        code === 'auth/operation-not-supported-in-this-environment'
+      ) {
+        const isEmbeddedIframe = (() => {
+          try {
+            return window.self !== window.top;
+          } catch {
+            return true;
+          }
+        })();
+
+        if (!isEmbeddedIframe) {
+          try {
+            await signInWithRedirect(auth, googleProvider);
+            return;
+          } catch (redirectErr) {
+            console.error('[Google Sign-In Redirect Fallback]', redirectErr);
+          }
+        }
+        notify(
+          'Browser blocked the Google sign-in popup. Please allow popups for this site and click Sign in again.',
+          6500
+        );
+        return;
+      }
+
+      if (code === 'auth/operation-not-allowed') {
+        notify(
+          'Google Sign-In is disabled in Firebase Authentication. Enable Google under Sign-in method in Firebase Console.',
+          8000
+        );
+        return;
+      }
+
+      notify(
+        code
+          ? `Google sign-in failed (${code}). Please try again.`
+          : 'Unable to complete Google sign-in. Please allow popups and try again.',
+        6000
+      );
+    } finally {
+      setSigningIn(false);
     }
   };
 
@@ -2254,8 +2348,8 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleGoogleSignIn}
-                disabled={authLoading}
-                className="px-3 py-1.5 rounded-lg bg-white hover:bg-neutral-100 text-neutral-900 border border-slate-300 font-semibold text-xs flex items-center gap-1.5 transition whitespace-nowrap shrink-0"
+                disabled={authLoading || signingIn}
+                className="px-3 py-1.5 rounded-lg bg-white hover:bg-neutral-100 disabled:opacity-60 text-neutral-900 border border-slate-300 font-semibold text-xs flex items-center gap-1.5 transition whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <svg className="w-3.5 h-3.5" viewBox="0 0 24 24">
                   <path
@@ -2275,7 +2369,7 @@ export default function App() {
                     d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
                   />
                 </svg>
-                <span>Sign in</span>
+                <span>{signingIn ? 'Signing in...' : 'Sign in'}</span>
               </button>
             )}
           </div>
