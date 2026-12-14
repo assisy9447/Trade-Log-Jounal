@@ -1,0 +1,432 @@
+{
+  "entities": {
+    "UserWorkspace": {
+      "title": "UserWorkspace",
+      "description": "Private trading journal workspace configuration, fee schedule, and strategy tags owned by a single trader.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the workspace owner.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name for the trader workspace.",
+          "maxLength": 120
+        },
+        "feeSchedule": {
+          "type": "object",
+          "description": "Map of uppercase instrument symbol to round-turn commission fee in USD."
+        },
+        "strategyTags": {
+          "type": "array",
+          "description": "Bounded list of user-defined strategy tag names (max 50)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the workspace was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the workspace was last updated."
+        }
+      },
+      "required": ["ownerId", "displayName", "feeSchedule", "strategyTags", "createdAt", "updatedAt"]
+    },
+    "Trade": {
+      "title": "Trade",
+      "description": "An individual or consolidated trading execution with telemetry, tags, discipline rules, and optional chart screenshots.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "date": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "entryTime": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "exitTime": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "holdSeconds": {
+          "type": "number"
+        },
+        "session": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "tags": {
+          "type": "array",
+          "description": "Bounded list of strategy tags applied to this trade (max 20)."
+        },
+        "account": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "stackName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "copyMultiplier": {
+          "type": "number"
+        },
+        "instrument": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "dir": {
+          "type": "string",
+          "enum": ["LONG", "SHORT"]
+        },
+        "qty": {
+          "type": "number"
+        },
+        "avgEntry": {
+          "type": "number"
+        },
+        "avgExit": {
+          "type": "number"
+        },
+        "grossPnl": {
+          "type": "number"
+        },
+        "fees": {
+          "type": "number"
+        },
+        "netPnl": {
+          "type": "number"
+        },
+        "mae": {
+          "type": "number"
+        },
+        "mfe": {
+          "type": "number"
+        },
+        "plannedSl": {
+          "type": "number"
+        },
+        "plannedTp": {
+          "type": "number"
+        },
+        "plannedRisk": {
+          "type": "number"
+        },
+        "plannedReward": {
+          "type": "number"
+        },
+        "plannedRR": {
+          "type": "number"
+        },
+        "rMultiple": {
+          "type": "number"
+        },
+        "rating": {
+          "type": "number"
+        },
+        "rules": {
+          "type": "object",
+          "description": "Map of discipline rule IDs to Yes/No/NA."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 5000
+        },
+        "screenshots": {
+          "type": "array",
+          "description": "Bounded list of up to 2 chart screenshot data URLs."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId", "date", "entryTime", "exitTime", "holdSeconds", "session",
+        "tags", "account", "instrument", "dir", "qty", "avgEntry", "avgExit",
+        "grossPnl", "fees", "netPnl", "mae", "mfe", "plannedSl", "plannedTp",
+        "plannedRisk", "plannedReward", "plannedRR", "rMultiple", "rating",
+        "rules", "notes", "screenshots", "createdAt", "updatedAt"
+      ]
+    },
+    "PropAccount": {
+      "title": "PropAccount",
+      "description": "Running prop firm, evaluation, funded, or personal live trading account.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "firm": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "platform": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Trading execution platform (e.g. HyperProp, Tradovate, ProjectX, TopstepX, Rithmic)."
+        },
+        "phase": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "accountSize": {
+          "type": "number"
+        },
+        "startingBalance": {
+          "type": "number"
+        },
+        "manualBalanceOffset": {
+          "type": "number"
+        },
+        "profitTarget": {
+          "type": "number"
+        },
+        "maxDrawdown": {
+          "type": "number"
+        },
+        "drawdownType": {
+          "type": "string",
+          "enum": ["Trailing EOD", "Intraday Trailing", "Static"]
+        },
+        "dailyLossLimit": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Running", "Funded", "Passed", "Cash Out", "Breached"]
+        },
+        "copyRole": {
+          "type": "string",
+          "enum": ["Leader / Master", "Follower / Slave", "Standalone"]
+        },
+        "payoutsTotal": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId", "name", "firm", "phase", "accountSize", "startingBalance",
+        "manualBalanceOffset", "profitTarget", "maxDrawdown", "drawdownType",
+        "dailyLossLimit", "status", "copyRole", "payoutsTotal", "createdAt", "updatedAt"
+      ]
+    },
+    "CopyStack": {
+      "title": "CopyStack",
+      "description": "Copy-trading cluster linking one leader account with up to 30 follower accounts and multipliers.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "leaderAccountId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "followers": {
+          "type": "array",
+          "description": "Bounded list of follower account configurations (max 30)."
+        },
+        "createdDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId", "name", "description", "leaderAccountId", "followers",
+        "createdDate", "createdAt", "updatedAt"
+      ]
+    },
+    "LedgerEntry": {
+      "title": "LedgerEntry",
+      "description": "Capital and prop firm cash flow entry (payouts, eval fees, resets, deposits, withdrawals).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "date": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "account": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "platform": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Optional trading platform associated with this ledger entry."
+        },
+        "type": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "amount": {
+          "type": "number"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "date", "account", "type", "amount", "note", "createdAt", "updatedAt"]
+    },
+    "JournalReview": {
+      "title": "JournalReview",
+      "description": "Free-form Notion-style Daily or Weekly trading review with rich blocks, pasted chart screenshots, mindset notes, and trading experiments.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["daily", "weekly"]
+        },
+        "startDate": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "endDate": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "mindset": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "grade": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "tags": {
+          "type": "array",
+          "description": "Bounded list of strategy or focus tags (max 20)."
+        },
+        "blocks": {
+          "type": "array",
+          "description": "Bounded ordered list of free-form Notion-style content blocks (max 120)."
+        },
+        "updatedDate": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId", "kind", "startDate", "endDate", "title", "mindset",
+        "grade", "tags", "blocks", "updatedDate", "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserWorkspace" },
+      "description": "Root workspace document per authenticated trader holding settings, fee schedule, and strategy tags."
+    },
+    "/users/{userId}/trades/{tradeId}": {
+      "schema": { "$ref": "#/entities/Trade" },
+      "description": "Private subcollection of trade executions owned by userId."
+    },
+    "/users/{userId}/accounts/{accountId}": {
+      "schema": { "$ref": "#/entities/PropAccount" },
+      "description": "Private subcollection of prop firm and live accounts owned by userId."
+    },
+    "/users/{userId}/stacks/{stackId}": {
+      "schema": { "$ref": "#/entities/CopyStack" },
+      "description": "Private subcollection of copy-trading stack clusters owned by userId."
+    },
+    "/users/{userId}/ledger/{entryId}": {
+      "schema": { "$ref": "#/entities/LedgerEntry" },
+      "description": "Private subcollection of capital and prop firm cash flow ledger entries owned by userId."
+    },
+    "/users/{userId}/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/JournalReview" },
+      "description": "Private subcollection of Daily and Weekly Notion-style trading reviews owned by userId."
+    }
+  }
+}

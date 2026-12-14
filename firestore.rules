@@ -1,0 +1,507 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // GLOBAL HARDENED PRIMITIVES
+    // =========================================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function hasValidWorkspaceParent(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId))
+        && get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+    }
+
+    function isValidStringList(arr, maxLen) {
+      return arr is list
+        && arr.size() <= maxLen
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 200));
+    }
+
+    function isValidScreenshotList(arr) {
+      return arr is list
+        && arr.size() <= 2
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 350000));
+    }
+
+    function isValidFollowersList(arr) {
+      return arr is list
+        && arr.size() <= 30
+        && (arr.size() == 0 || (
+          arr[0] is map
+          && arr[0].keys().hasAll(['accountId', 'multiplier', 'active'])
+          && arr[0].keys().hasOnly(['accountId', 'multiplier', 'active'])
+          && isValidId(arr[0].accountId)
+          && arr[0].multiplier is number && arr[0].multiplier > 0 && arr[0].multiplier <= 100
+          && arr[0].active is bool
+        ));
+    }
+
+    function isValidReviewBlocksList(arr) {
+      return arr is list
+        && arr.size() <= 120
+        && (arr.size() == 0 || (
+          arr[0] is map
+          && arr[0].keys().hasAll(['id', 'type', 'content'])
+          && arr[0].keys().hasOnly(['id', 'type', 'content', 'checked', 'tone', 'details', 'caption', 'imageData', 'status', 'open'])
+          && arr[0].id is string && arr[0].id.size() >= 1 && arr[0].id.size() <= 80
+          && arr[0].type is string && arr[0].type.size() >= 1 && arr[0].type.size() <= 20
+          && arr[0].content is string && arr[0].content.size() <= 5000
+          && (!('details' in arr[0]) || (arr[0].details is string && arr[0].details.size() <= 5000))
+          && (!('caption' in arr[0]) || (arr[0].caption is string && arr[0].caption.size() <= 300))
+          && (!('imageData' in arr[0]) || (arr[0].imageData is string && arr[0].imageData.size() <= 260000))
+        ));
+    }
+
+    // =========================================================================
+    // ENTITY VALIDATION BLUEPRINTS
+    // =========================================================================
+    function isValidUserWorkspace(data, userId) {
+      return data.keys().hasAll(['ownerId', 'displayName', 'feeSchedule', 'strategyTags', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'displayName', 'feeSchedule', 'strategyTags', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId && data.ownerId.size() <= 128
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.feeSchedule is map && data.feeSchedule.size() <= 100
+        && isValidStringList(data.strategyTags, 50)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTrade(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'date', 'entryTime', 'exitTime', 'holdSeconds', 'session',
+          'tags', 'account', 'instrument', 'dir', 'qty', 'avgEntry', 'avgExit',
+          'grossPnl', 'fees', 'netPnl', 'mae', 'mfe', 'plannedSl', 'plannedTp',
+          'plannedRisk', 'plannedReward', 'plannedRR', 'rMultiple', 'rating',
+          'rules', 'notes', 'screenshots', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'date', 'entryTime', 'exitTime', 'holdSeconds', 'session',
+          'tags', 'account', 'stackName', 'copyMultiplier', 'instrument', 'dir',
+          'qty', 'avgEntry', 'avgExit', 'grossPnl', 'fees', 'netPnl', 'mae', 'mfe',
+          'plannedSl', 'plannedTp', 'plannedRisk', 'plannedReward', 'plannedRR',
+          'rMultiple', 'rating', 'rules', 'notes', 'screenshots', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId && data.ownerId.size() <= 128
+        && data.date is string && data.date.size() >= 1 && data.date.size() <= 20
+        && data.entryTime is string && data.entryTime.size() >= 1 && data.entryTime.size() <= 20
+        && data.exitTime is string && data.exitTime.size() >= 1 && data.exitTime.size() <= 20
+        && data.holdSeconds is number && data.holdSeconds >= 0 && data.holdSeconds <= 31536000
+        && data.session is string && data.session.size() <= 40
+        && isValidStringList(data.tags, 20)
+        && data.account is string && data.account.size() >= 1 && data.account.size() <= 120
+        && (!('stackName' in data) || (data.stackName is string && data.stackName.size() <= 120))
+        && (!('copyMultiplier' in data) || (data.copyMultiplier is number && data.copyMultiplier > 0 && data.copyMultiplier <= 100))
+        && data.instrument is string && data.instrument.size() >= 1 && data.instrument.size() <= 30
+        && data.dir is string && data.dir.size() <= 10 && data.dir in ['LONG', 'SHORT']
+        && data.qty is number && data.qty > 0 && data.qty <= 1000000000
+        && data.avgEntry is number
+        && data.avgExit is number
+        && data.grossPnl is number
+        && data.fees is number
+        && data.netPnl is number
+        && data.mae is number
+        && data.mfe is number
+        && data.plannedSl is number
+        && data.plannedTp is number
+        && data.plannedRisk is number
+        && data.plannedReward is number
+        && data.plannedRR is number
+        && data.rMultiple is number
+        && data.rating is number && data.rating >= 0 && data.rating <= 5
+        && data.rules is map && data.rules.size() <= 32
+        && data.notes is string && data.notes.size() <= 5000
+        && isValidScreenshotList(data.screenshots)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPropAccount(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'firm', 'phase', 'accountSize', 'startingBalance',
+          'manualBalanceOffset', 'profitTarget', 'maxDrawdown', 'drawdownType',
+          'dailyLossLimit', 'status', 'copyRole', 'payoutsTotal', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'firm', 'platform', 'phase', 'accountSize', 'startingBalance',
+          'manualBalanceOffset', 'profitTarget', 'maxDrawdown', 'drawdownType',
+          'dailyLossLimit', 'status', 'copyRole', 'payoutsTotal', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId && data.ownerId.size() <= 128
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.firm is string && data.firm.size() >= 1 && data.firm.size() <= 120
+        && (!('platform' in data) || (data.platform is string && data.platform.size() <= 60))
+        && data.phase is string && data.phase.size() >= 1 && data.phase.size() <= 80
+        && data.accountSize is number && data.accountSize >= 0
+        && data.startingBalance is number
+        && data.manualBalanceOffset is number
+        && data.profitTarget is number && data.profitTarget >= 0
+        && data.maxDrawdown is number && data.maxDrawdown >= 0
+        && data.drawdownType is string && data.drawdownType.size() <= 40 && data.drawdownType in ['Trailing EOD', 'Intraday Trailing', 'Static']
+        && data.dailyLossLimit is number && data.dailyLossLimit >= 0
+        && data.status is string && data.status.size() <= 20 && data.status in ['Running', 'Funded', 'Passed', 'Cash Out', 'Breached']
+        && data.copyRole is string && data.copyRole.size() <= 40 && data.copyRole in ['Leader / Master', 'Follower / Slave', 'Standalone']
+        && data.payoutsTotal is number && data.payoutsTotal >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCopyStack(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'description', 'leaderAccountId', 'followers',
+          'createdDate', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'description', 'leaderAccountId', 'followers',
+          'createdDate', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId && data.ownerId.size() <= 128
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.description is string && data.description.size() <= 500
+        && isValidId(data.leaderAccountId)
+        && isValidFollowersList(data.followers)
+        && data.createdDate is string && data.createdDate.size() <= 20
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLedgerEntry(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'date', 'account', 'type', 'amount', 'note', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'date', 'account', 'platform', 'type', 'amount', 'note', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId && data.ownerId.size() <= 128
+        && data.date is string && data.date.size() >= 1 && data.date.size() <= 20
+        && data.account is string && data.account.size() >= 1 && data.account.size() <= 120
+        && (!('platform' in data) || (data.platform is string && data.platform.size() <= 60))
+        && data.type is string && data.type.size() >= 1 && data.type.size() <= 60
+        && data.amount is number
+        && data.note is string && data.note.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidJournalReview(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'kind', 'startDate', 'endDate', 'title', 'mindset',
+          'grade', 'tags', 'blocks', 'updatedDate', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'kind', 'startDate', 'endDate', 'title', 'mindset',
+          'grade', 'tags', 'blocks', 'updatedDate', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId && data.ownerId.size() <= 128
+        && data.kind is string && data.kind.size() <= 10 && data.kind in ['daily', 'weekly']
+        && data.startDate is string && data.startDate.size() >= 1 && data.startDate.size() <= 20
+        && data.endDate is string && data.endDate.size() >= 1 && data.endDate.size() <= 20
+        && data.title is string && data.title.size() <= 200
+        && data.mindset is string && data.mindset.size() <= 80
+        && data.grade is string && data.grade.size() <= 10
+        && isValidStringList(data.tags, 20)
+        && isValidReviewBlocksList(data.blocks)
+        && data.updatedDate is string && data.updatedDate.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // COLLECTION RULES
+    // =========================================================================
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserWorkspace(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserWorkspace(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update workspace settings (feeSchedule, strategyTags, displayName)
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'feeSchedule', 'strategyTags', 'updatedAt'])
+        );
+
+      allow delete: if false;
+
+      // -----------------------------------------------------------------------
+      // SUBCOLLECTION: TRADES
+      // -----------------------------------------------------------------------
+      match /trades/{tradeId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(tradeId)
+          && existing().ownerId == request.auth.uid
+          && hasValidWorkspaceParent(userId);
+
+        allow list: if isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(tradeId)
+          && isOwner(userId)
+          && isValidTrade(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasValidWorkspaceParent(userId);
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(tradeId)
+          && isOwner(userId)
+          && isValidTrade(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Inspect & Journal Review (notes, rating, session, tags, rules, screenshots)
+            incoming().diff(existing()).affectedKeys().hasOnly(['notes', 'rating', 'session', 'tags', 'rules', 'screenshots', 'updatedAt'])
+          )
+          && hasValidWorkspaceParent(userId);
+
+        allow delete: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(tradeId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid
+          && hasValidWorkspaceParent(userId);
+      }
+
+      // -----------------------------------------------------------------------
+      // SUBCOLLECTION: PROP ACCOUNTS
+      // -----------------------------------------------------------------------
+      match /accounts/{accountId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(accountId)
+          && existing().ownerId == request.auth.uid
+          && hasValidWorkspaceParent(userId);
+
+        allow list: if isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(accountId)
+          && isOwner(userId)
+          && isValidPropAccount(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasValidWorkspaceParent(userId);
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(accountId)
+          && isOwner(userId)
+          && isValidPropAccount(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Quick Status Change
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+            // Action: Quick Platform Change
+            incoming().diff(existing()).affectedKeys().hasOnly(['platform', 'updatedAt']) ||
+            // Action: Payout Sync from Ledger
+            incoming().diff(existing()).affectedKeys().hasOnly(['payoutsTotal', 'updatedAt']) ||
+            // Action: Payout Withdrawal & Cash Out Mark
+            incoming().diff(existing()).affectedKeys().hasOnly(['payoutsTotal', 'status', 'updatedAt']) ||
+            // Action: Full Account Configuration Edit
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'firm', 'platform', 'phase', 'accountSize', 'startingBalance',
+              'manualBalanceOffset', 'profitTarget', 'maxDrawdown',
+              'drawdownType', 'dailyLossLimit', 'status', 'copyRole',
+              'payoutsTotal', 'updatedAt'
+            ])
+          )
+          && hasValidWorkspaceParent(userId);
+
+        allow delete: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(accountId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid
+          && hasValidWorkspaceParent(userId);
+      }
+
+      // -----------------------------------------------------------------------
+      // SUBCOLLECTION: COPY-TRADING STACKS
+      // -----------------------------------------------------------------------
+      match /stacks/{stackId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(stackId)
+          && existing().ownerId == request.auth.uid
+          && hasValidWorkspaceParent(userId);
+
+        allow list: if isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(stackId)
+          && isOwner(userId)
+          && isValidCopyStack(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasValidWorkspaceParent(userId)
+          && exists(/databases/$(database)/documents/users/$(userId)/accounts/$(incoming().leaderAccountId));
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(stackId)
+          && isOwner(userId)
+          && isValidCopyStack(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Toggle / Scale Followers
+            incoming().diff(existing()).affectedKeys().hasOnly(['followers', 'updatedAt']) ||
+            // Action: Full Stack Configuration Edit
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'leaderAccountId', 'followers', 'updatedAt'])
+          )
+          && hasValidWorkspaceParent(userId)
+          && exists(/databases/$(database)/documents/users/$(userId)/accounts/$(incoming().leaderAccountId));
+
+        allow delete: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(stackId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid
+          && hasValidWorkspaceParent(userId);
+      }
+
+      // -----------------------------------------------------------------------
+      // SUBCOLLECTION: CASH FLOW LEDGER
+      // -----------------------------------------------------------------------
+      match /ledger/{entryId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(entryId)
+          && existing().ownerId == request.auth.uid
+          && hasValidWorkspaceParent(userId);
+
+        allow list: if isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId)
+          && isValidLedgerEntry(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasValidWorkspaceParent(userId);
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId)
+          && isValidLedgerEntry(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Edit Ledger Entry
+            incoming().diff(existing()).affectedKeys().hasOnly(['date', 'account', 'platform', 'type', 'amount', 'note', 'updatedAt'])
+          )
+          && hasValidWorkspaceParent(userId);
+
+        allow delete: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid
+          && hasValidWorkspaceParent(userId);
+      }
+
+      // -----------------------------------------------------------------------
+      // SUBCOLLECTION: DAILY & WEEKLY JOURNAL REVIEWS
+      // -----------------------------------------------------------------------
+      match /reviews/{reviewId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(reviewId)
+          && existing().ownerId == request.auth.uid
+          && hasValidWorkspaceParent(userId);
+
+        allow list: if isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(reviewId)
+          && isOwner(userId)
+          && isValidJournalReview(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasValidWorkspaceParent(userId);
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(reviewId)
+          && isOwner(userId)
+          && isValidJournalReview(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().kind == existing().kind
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Edit Daily or Weekly Review Content
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'startDate', 'endDate', 'title', 'mindset', 'grade', 'tags',
+              'blocks', 'updatedDate', 'updatedAt'
+            ])
+          )
+          && hasValidWorkspaceParent(userId);
+
+        allow delete: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(reviewId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid
+          && hasValidWorkspaceParent(userId);
+      }
+    }
+  }
+}

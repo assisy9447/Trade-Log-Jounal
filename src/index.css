@@ -1,0 +1,291 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-obsidian: #09090B;
+  --color-panel: #111113;
+  --color-panelHover: #18181B;
+  --color-cyanGlow: #14B8A6;
+  --color-emeraldGlow: #10B981;
+  --color-crimsonGlow: #EF4444;
+  --color-amberGlow: #F59E0B;
+}
+
+/* Default Theme: Carbon Terminal (Deep Matte Dark — Reference Look) */
+:root,
+[data-theme="obsidian"] {
+  --bg-canvas: #09090B;
+  --bg-sidebar: #0B0B0D;
+  --bg-header: rgba(9, 9, 11, 0.94);
+  --bg-drawer: #0E0E11;
+  --bg-card: #111114;
+  --bg-elevated: #17171B;
+  --border-card: rgba(255, 255, 255, 0.075);
+  --border-card-hover: rgba(255, 255, 255, 0.16);
+  --card-shadow: none;
+  --card-hover-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+  --text-base: #F4F4F5;
+  --text-muted: #71717A;
+  --grid-line: rgba(255, 255, 255, 0.025);
+  --scroll-track: #09090B;
+  --scroll-thumb: #27272A;
+  --scroll-thumb-hover: #3F3F46;
+  --chart-line: #14B8A6;
+  --chart-dd: #EF4444;
+  --profit-color: #14B8A6;
+  --profit-color-bright: #2DD4BF;
+  --profit-color-dark: #0D9488;
+  --loss-color: #EF4444;
+  --loss-color-bright: #F87171;
+  --loss-color-dark: #B91C1C;
+  --chart-grid: rgba(255, 255, 255, 0.06);
+  --chart-axis: #71717A;
+  --chart-divider: rgba(255, 255, 255, 0.08);
+  --hatch-bg: #121215;
+  --hatch-line: rgba(255, 255, 255, 0.032);
+
+  /* Neutralize blue-tinted slate tokens into clean carbon/zinc neutrals across all existing tabs */
+  --color-slate-950: #09090B;
+  --color-slate-900: #141417;
+  --color-slate-800: #232328;
+  --color-slate-700: #32323A;
+  --color-slate-600: #52525B;
+  --color-slate-500: #71717A;
+  --color-slate-400: #A1A1AA;
+  --color-slate-300: #D4D4D8;
+  --color-slate-200: #E4E4E7;
+  --color-slate-100: #F4F4F5;
+  --color-emerald-400: #2DD4BF;
+  --color-emerald-500: #14B8A6;
+  --color-rose-400: #F87171;
+  --color-rose-500: #EF4444;
+}
+
+/* Theme: Emerald Quant */
+[data-theme="emerald"] {
+  --bg-canvas: #050B09;
+  --bg-sidebar: #070F0C;
+  --bg-header: rgba(5, 11, 9, 0.94);
+  --bg-drawer: #08120F;
+  --bg-card: #0A1410;
+  --bg-elevated: #0F1E18;
+  --border-card: rgba(16, 185, 129, 0.16);
+  --border-card-hover: rgba(16, 185, 129, 0.36);
+  --card-shadow: none;
+  --card-hover-shadow: 0 0 20px rgba(16, 185, 129, 0.08);
+  --text-base: #E2F1EC;
+  --text-muted: #6B9080;
+  --grid-line: rgba(16, 185, 129, 0.035);
+  --scroll-track: #050B09;
+  --scroll-thumb: #153128;
+  --scroll-thumb-hover: #10B981;
+  --chart-line: #10B981;
+  --chart-dd: #EF4444;
+  --chart-grid: rgba(148, 184, 168, 0.09);
+  --chart-axis: #6B9080;
+  --chart-divider: rgba(16, 185, 129, 0.18);
+  --hatch-bg: #08120E;
+  --hatch-line: rgba(16, 185, 129, 0.045);
+  --color-sky-300: #6EE7B7;
+  --color-sky-400: #34D399;
+  --color-sky-500: #10B981;
+  --color-slate-950: #060E0B;
+  --color-slate-900: #0D1B16;
+  --color-slate-800: #183028;
+  --color-slate-700: #25473C;
+}
+
+/* Theme: Bloomberg Amber */
+[data-theme="amber"] {
+  --bg-canvas: #0C0A08;
+  --bg-sidebar: #100D0B;
+  --bg-header: rgba(12, 10, 8, 0.94);
+  --bg-drawer: #14110E;
+  --bg-card: #15120F;
+  --bg-elevated: #1E1915;
+  --border-card: rgba(245, 158, 11, 0.16);
+  --border-card-hover: rgba(245, 158, 11, 0.36);
+  --card-shadow: none;
+  --card-hover-shadow: 0 0 20px rgba(245, 158, 11, 0.08);
+  --text-base: #F2ECE4;
+  --text-muted: #8C7A68;
+  --grid-line: rgba(245, 158, 11, 0.03);
+  --scroll-track: #0C0A08;
+  --scroll-thumb: #31271E;
+  --scroll-thumb-hover: #F59E0B;
+  --chart-line: #F59E0B;
+  --chart-dd: #EF4444;
+  --chart-grid: rgba(180, 160, 138, 0.09);
+  --chart-axis: #8C7A68;
+  --chart-divider: rgba(245, 158, 11, 0.18);
+  --hatch-bg: #120F0C;
+  --hatch-line: rgba(245, 158, 11, 0.04);
+  --color-sky-300: #FCD34D;
+  --color-sky-400: #FBBF24;
+  --color-sky-500: #F59E0B;
+  --color-slate-950: #100D0A;
+  --color-slate-900: #1B1612;
+  --color-slate-800: #2D251E;
+  --color-slate-700: #44372D;
+}
+
+/* Theme: Midnight Violet */
+[data-theme="violet"] {
+  --bg-canvas: #090812;
+  --bg-sidebar: #0C0B18;
+  --bg-header: rgba(9, 8, 18, 0.94);
+  --bg-drawer: #100E20;
+  --bg-card: #110F21;
+  --bg-elevated: #18152E;
+  --border-card: rgba(167, 139, 250, 0.16);
+  --border-card-hover: rgba(167, 139, 250, 0.36);
+  --card-shadow: none;
+  --card-hover-shadow: 0 0 20px rgba(167, 139, 250, 0.08);
+  --text-base: #EAE6F8;
+  --text-muted: #837BA8;
+  --grid-line: rgba(167, 139, 250, 0.035);
+  --scroll-track: #090812;
+  --scroll-thumb: #2A2449;
+  --scroll-thumb-hover: #A78BFA;
+  --chart-line: #A78BFA;
+  --chart-dd: #EF4444;
+  --chart-grid: rgba(167, 158, 210, 0.09);
+  --chart-axis: #837BA8;
+  --chart-divider: rgba(167, 139, 250, 0.18);
+  --hatch-bg: #0D0B1A;
+  --hatch-line: rgba(167, 139, 250, 0.045);
+  --color-sky-300: #C4B5FD;
+  --color-sky-400: #A78BFA;
+  --color-sky-500: #8B5CF6;
+  --color-slate-950: #0C0A18;
+  --color-slate-900: #16132A;
+  --color-slate-800: #262144;
+  --color-slate-700: #3B3463;
+}
+
+/* Theme: Daylight Institutional (Clean Light Palette via CSS tokens) */
+[data-theme="daylight"] {
+  --bg-canvas: #F5F6F8;
+  --bg-sidebar: #FFFFFF;
+  --bg-header: rgba(255, 255, 255, 0.94);
+  --bg-drawer: #FFFFFF;
+  --bg-card: #FFFFFF;
+  --bg-elevated: #F8FAFC;
+  --border-card: #E2E8F0;
+  --border-card-hover: #CBD5E1;
+  --card-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  --card-hover-shadow: 0 4px 14px -4px rgba(15, 23, 42, 0.08);
+  --text-base: #0F172A;
+  --text-muted: #64748B;
+  --grid-line: rgba(15, 23, 42, 0.04);
+  --scroll-track: #F1F5F9;
+  --scroll-thumb: #CBD5E1;
+  --scroll-thumb-hover: #94A3B8;
+  --chart-line: #0D9488;
+  --chart-dd: #E11D48;
+  --chart-grid: rgba(15, 23, 42, 0.08);
+  --chart-axis: #475569;
+  --chart-divider: rgba(15, 23, 42, 0.1);
+  --hatch-bg: #F8FAFC;
+  --hatch-line: rgba(15, 23, 42, 0.045);
+
+  /* Light-surface semantic token mapping */
+  --color-slate-950: #F1F5F9;
+  --color-slate-900: #FFFFFF;
+  --color-slate-800: #E2E8F0;
+  --color-slate-700: #CBD5E1;
+  --color-slate-600: #94A3B8;
+  --color-slate-500: #64748B;
+  --color-slate-400: #475569;
+  --color-slate-300: #334155;
+  --color-slate-200: #1E293B;
+  --color-slate-100: #0F172A;
+  --color-sky-200: #075985;
+  --color-sky-300: #0369A1;
+  --color-sky-400: #0284C7;
+  --color-sky-500: #0284C7;
+  --color-emerald-300: #065F46;
+  --color-emerald-400: #047857;
+  --color-emerald-500: #059669;
+  --color-rose-300: #9F1239;
+  --color-rose-400: #BE123C;
+  --color-rose-500: #E11D48;
+  --color-amber-300: #92400E;
+  --color-amber-400: #B45309;
+  --color-amber-500: #D97706;
+  --color-purple-200: #5B21B6;
+  --color-purple-300: #6D28D9;
+  --color-purple-400: #7C3AED;
+  --color-purple-500: #7C3AED;
+}
+
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-base);
+  font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  overflow-x: hidden;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+/* Ensure solid CTA buttons retain high-contrast ink in Daylight theme */
+[data-theme="daylight"] .cta-solid-ink {
+  color: #FFFFFF;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--scroll-track);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scroll-thumb-hover);
+}
+
+.glass-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  box-shadow: var(--card-shadow);
+}
+
+[data-radius="sharp"] .glass-card {
+  border-radius: 6px !important;
+}
+
+[data-radius="rounded"] .glass-card {
+  border-radius: 18px !important;
+}
+
+.glass-card-hover:hover {
+  border-color: var(--border-card-hover);
+  box-shadow: var(--card-hover-shadow);
+}
+
+.calendar-hatch {
+  background-color: var(--hatch-bg);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 6px,
+    var(--hatch-line) 6px,
+    var(--hatch-line) 7.5px
+  );
+}
+
+.grid-bg {
+  background-size: 32px 32px;
+  background-image:
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+}
+
+.grid-bg-off {
+  background-image: none;
+}

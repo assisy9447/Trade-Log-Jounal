@@ -1,0 +1,6 @@
+.aistudio
+debug.keystore
+*.keystore
+firestore.rules
+firebase-blueprint.json
+security_spec.md
