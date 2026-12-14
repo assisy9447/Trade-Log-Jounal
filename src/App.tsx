@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   browserPopupRedirectResolver,
+  createUserWithEmailAndPassword,
   getRedirectResult,
   onAuthStateChanged,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
   signInWithPopup,
   signInWithRedirect,
   signOut,
+  updateProfile,
 } from 'firebase/auth';
 import { auth, googleProvider } from './firebase';
 import {
@@ -119,6 +123,11 @@ import {
 } from './utils/themeEngine';
 import { JarvisBreakdownAssistant } from './components/JarvisBreakdownAssistant';
 import { BrokerConnectionsSettings } from './components/BrokerConnectionsSettings';
+import {
+  AuthActionResult,
+  AuthMode,
+  WelcomeAuthPage,
+} from './components/WelcomeAuthPage';
 
 const TABS = [
   'Dashboard',
@@ -243,10 +252,13 @@ export default function App() {
     }
   }, [accountViewPrefs]);
 
-  // Firebase Google Auth & Cloud Sync State
+  // Firebase Auth & Cloud Sync State
   const [authUser, setAuthUser] = useState<AuthUserProfile | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [signingIn, setSigningIn] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [localGuestMode, setLocalGuestMode] = useState(false);
+  const [welcomeInitialMode, setWelcomeInitialMode] = useState<AuthMode>('login');
 
   // Refs to access latest local state during first-time cloud migration
   const localSnapshotRef = useRef({
@@ -480,15 +492,50 @@ export default function App() {
     toastTimerRef.current = window.setTimeout(() => setToastMsg(null), durationMs);
   };
 
+  const mapEmailAuthError = (err: unknown): string => {
+    const code =
+      typeof err === 'object' && err && 'code' in err
+        ? String((err as { code?: unknown }).code || '')
+        : '';
+    switch (code) {
+      case 'auth/invalid-credential':
+      case 'auth/wrong-password':
+      case 'auth/user-not-found':
+        return 'Incorrect email or password. Please check your credentials and try again.';
+      case 'auth/email-already-in-use':
+        return 'An account with this email already exists. Switch to Log In or reset your password.';
+      case 'auth/weak-password':
+        return 'Password is too weak. Please choose at least 6 characters.';
+      case 'auth/invalid-email':
+        return 'Please enter a valid email address.';
+      case 'auth/too-many-requests':
+        return 'Too many attempts. Please wait a moment before trying again.';
+      case 'auth/operation-not-allowed':
+        return 'Email/Password sign-in is not yet enabled in Firebase Console (Authentication → Sign-in method → Email/Password). You can use Continue with Google in the meantime.';
+      case 'auth/unauthorized-domain': {
+        const host = window.location.hostname || 'this domain';
+        return `Domain "${host}" is not authorized in Firebase Console → Authentication → Settings → Authorized domains.`;
+      }
+      case 'auth/network-request-failed':
+        return 'Network error while connecting to authentication servers. Please check your connection.';
+      default:
+        return code
+          ? `Authentication failed (${code}). Please try again.`
+          : 'Unable to complete authentication. Please try again.';
+    }
+  };
+
   const handleGoogleSignIn = async () => {
     if (signingIn) return;
     setSigningIn(true);
+    setAuthError(null);
     try {
       const res = await signInWithPopup(
         auth,
         googleProvider,
         browserPopupRedirectResolver
       );
+      setLocalGuestMode(false);
       notify(
         `Signed in with Google as ${res.user.displayName || res.user.email || 'Trader'}`
       );
@@ -498,8 +545,6 @@ export default function App() {
           ? String((err as { code?: unknown }).code || '')
           : '';
       const rawMsg = err instanceof Error ? err.message : String(err || '');
-      console.error('[Google Sign-In]', code, err);
-
       if (
         code === 'auth/popup-closed-by-user' ||
         code === 'auth/cancelled-popup-request'
@@ -507,12 +552,13 @@ export default function App() {
         return;
       }
 
+      console.error('[Google Sign-In]', code, err);
+
       if (code === 'auth/unauthorized-domain' || rawMsg.includes('unauthorized-domain')) {
         const host = window.location.hostname || 'this domain';
-        notify(
-          `Google Sign-In blocked: add "${host}" in Firebase Console → Authentication → Settings → Authorized domains.`,
-          9000
-        );
+        const msg = `Google Sign-In blocked: add "${host}" in Firebase Console → Authentication → Settings → Authorized domains.`;
+        setAuthError(msg);
+        notify(msg, 9000);
         return;
       }
 
@@ -536,35 +582,101 @@ export default function App() {
             console.error('[Google Sign-In Redirect Fallback]', redirectErr);
           }
         }
-        notify(
-          'Browser blocked the Google sign-in popup. Please allow popups for this site and click Sign in again.',
-          6500
-        );
+        const msg =
+          'Browser blocked the Google sign-in popup. Please allow popups for this site and click Continue with Google again.';
+        setAuthError(msg);
+        notify(msg, 6500);
         return;
       }
 
       if (code === 'auth/operation-not-allowed') {
-        notify(
-          'Google Sign-In is disabled in Firebase Authentication. Enable Google under Sign-in method in Firebase Console.',
-          8000
-        );
+        const msg =
+          'Google Sign-In is disabled in Firebase Authentication. Enable Google under Sign-in method in Firebase Console.';
+        setAuthError(msg);
+        notify(msg, 8000);
         return;
       }
 
-      notify(
-        code
-          ? `Google sign-in failed (${code}). Please try again.`
-          : 'Unable to complete Google sign-in. Please allow popups and try again.',
-        6000
-      );
+      const msg = code
+        ? `Google sign-in failed (${code}). Please try again.`
+        : 'Unable to complete Google sign-in. Please allow popups and try again.';
+      setAuthError(msg);
+      notify(msg, 6000);
     } finally {
       setSigningIn(false);
+    }
+  };
+
+  const handleEmailLogin = async (
+    email: string,
+    password: string
+  ): Promise<AuthActionResult> => {
+    setAuthError(null);
+    try {
+      const cred = await signInWithEmailAndPassword(auth, email, password);
+      setLocalGuestMode(false);
+      notify(
+        `Welcome back, ${cred.user.displayName || cred.user.email || 'Trader'}`
+      );
+      return { ok: true };
+    } catch (err: unknown) {
+      const message = mapEmailAuthError(err);
+      setAuthError(message);
+      return { ok: false, error: message };
+    }
+  };
+
+  const handleEmailSignUp = async (
+    displayName: string,
+    email: string,
+    password: string
+  ): Promise<AuthActionResult> => {
+    setAuthError(null);
+    try {
+      const cred = await createUserWithEmailAndPassword(auth, email, password);
+      if (displayName.trim()) {
+        try {
+          await updateProfile(cred.user, { displayName: displayName.trim() });
+        } catch {
+          // profile update is non-blocking
+        }
+      }
+      setAuthUser({
+        uid: cred.user.uid,
+        email: cred.user.email || email,
+        displayName: displayName.trim() || cred.user.email || 'Trader',
+        photoURL: cred.user.photoURL || '',
+      });
+      setLocalGuestMode(false);
+      notify(`Account created — welcome, ${displayName.trim() || email}`);
+      return { ok: true };
+    } catch (err: unknown) {
+      const message = mapEmailAuthError(err);
+      setAuthError(message);
+      return { ok: false, error: message };
+    }
+  };
+
+  const handlePasswordReset = async (email: string): Promise<AuthActionResult> => {
+    setAuthError(null);
+    try {
+      await sendPasswordResetEmail(auth, email);
+      return {
+        ok: true,
+        info: `Password reset email sent to ${email}. Check your inbox and spam folder.`,
+      };
+    } catch (err: unknown) {
+      const message = mapEmailAuthError(err);
+      setAuthError(message);
+      return { ok: false, error: message };
     }
   };
 
   const handleSignOut = async () => {
     try {
       await signOut(auth);
+      setLocalGuestMode(false);
+      setWelcomeInitialMode('login');
       notify('Signed out — workspace remains cached locally.');
     } catch {
       notify('Error signing out');
@@ -2199,6 +2311,50 @@ export default function App() {
     [accounts, inspectingAccountId]
   );
 
+  if (authLoading && !localGuestMode) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--bg-canvas)] text-[var(--text-base)] gap-3">
+        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-400 via-violet-500 to-indigo-600 flex items-center justify-center text-white shadow-sm">
+          <BarChart3 className="w-5 h-5" />
+        </div>
+        <p className="text-xs font-mono text-slate-400 tracking-wide">
+          Loading Aether Quant...
+        </p>
+      </div>
+    );
+  }
+
+  if (!authUser && !localGuestMode) {
+    return (
+      <>
+        {toastMsg && (
+          <div className="fixed bottom-5 right-5 z-50 bg-[var(--bg-card)] border border-teal-500/40 text-slate-100 px-4 py-2.5 rounded-xl shadow-2xl font-mono text-xs flex items-center gap-2">
+            <span className="w-1.5 h-1.5 rounded-full bg-teal-400" />
+            <span>{toastMsg}</span>
+          </div>
+        )}
+        <WelcomeAuthPage
+          initialMode={welcomeInitialMode}
+          signingIn={signingIn}
+          authError={authError}
+          onClearAuthError={() => setAuthError(null)}
+          onGoogleSignIn={handleGoogleSignIn}
+          onEmailLogin={handleEmailLogin}
+          onEmailSignUp={handleEmailSignUp}
+          onResetPassword={handlePasswordReset}
+          onContinueLocal={() => setLocalGuestMode(true)}
+          localSummary={{
+            tradesCount: trades.length,
+            accountsCount: accounts.length,
+          }}
+          currentTheme={uiPrefs.theme}
+          themeOptions={THEME_OPTIONS}
+          onSelectTheme={(theme) => setUiPrefs((prev) => ({ ...prev, theme }))}
+        />
+      </>
+    );
+  }
+
   return (
     <div className="min-h-screen flex bg-[var(--bg-canvas)] text-[var(--text-base)]">
       {/* Toast Notification */}
@@ -2345,32 +2501,30 @@ export default function App() {
                 </button>
               </div>
             ) : (
-              <button
-                type="button"
-                onClick={handleGoogleSignIn}
-                disabled={authLoading || signingIn}
-                className="px-3 py-1.5 rounded-lg bg-white hover:bg-neutral-100 disabled:opacity-60 text-neutral-900 border border-slate-300 font-semibold text-xs flex items-center gap-1.5 transition whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <svg className="w-3.5 h-3.5" viewBox="0 0 24 24">
-                  <path
-                    fill="#4285F4"
-                    d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
-                  />
-                  <path
-                    fill="#34A853"
-                    d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
-                  />
-                  <path
-                    fill="#FBBC05"
-                    d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
-                  />
-                  <path
-                    fill="#EA4335"
-                    d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
-                  />
-                </svg>
-                <span>{signingIn ? 'Signing in...' : 'Sign in'}</span>
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWelcomeInitialMode('login');
+                    setAuthError(null);
+                    setLocalGuestMode(false);
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:border-[var(--border-card-hover)] border border-[var(--border-card)] text-slate-200 hover:text-slate-100 font-medium text-xs transition whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  Log In
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWelcomeInitialMode('signup');
+                    setAuthError(null);
+                    setLocalGuestMode(false);
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-teal-500 hover:bg-teal-400 cta-solid-ink font-semibold text-xs transition whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  Sign Up
+                </button>
+              </div>
             )}
           </div>
         </header>
