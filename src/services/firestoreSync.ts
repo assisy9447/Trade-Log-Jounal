@@ -13,7 +13,7 @@ import {
   writeBatch,
   Unsubscribe,
 } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '../firebase';
+import { handleFirestoreError, OperationType, requireDb } from '../firebase';
 import {
   CopyStack,
   FeeSchedule,
@@ -40,7 +40,7 @@ export async function ensureUserWorkspaceDoc(
   }
 ): Promise<boolean> {
   const path = `users/${userId}`;
-  const userRef = doc(db, 'users', userId);
+  const userRef = doc(requireDb(), 'users', userId);
   try {
     const snap = await getDoc(userRef);
     if (!snap.exists()) {
@@ -75,7 +75,7 @@ export async function updateWorkspaceSettingsDoc(
   if (patch.strategyTags !== undefined) payload.strategyTags = patch.strategyTags.slice(0, 50);
 
   try {
-    await updateDoc(doc(db, 'users', userId), payload);
+    await updateDoc(doc(requireDb(), 'users', userId), payload);
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -88,7 +88,7 @@ export async function createTradeDoc(
 ): Promise<void> {
   const safeId = sanitizeDocId(trade.id);
   const path = `users/${userId}/trades/${safeId}`;
-  const tradeRef = doc(db, 'users', userId, 'trades', safeId);
+  const tradeRef = doc(requireDb(), 'users', userId, 'trades', safeId);
   const safeScreenshots = Array.isArray(trade.screenshots)
     ? trade.screenshots.slice(0, 2).filter((s) => typeof s === 'string' && s.length <= 350000)
     : [];
@@ -195,7 +195,7 @@ export async function updateTradeJournalDoc(
     : [];
 
   try {
-    await updateDoc(doc(db, 'users', userId, 'trades', safeId), {
+    await updateDoc(doc(requireDb(), 'users', userId, 'trades', safeId), {
       notes: String(trade.notes || '').slice(0, 5000),
       rating: Math.min(5, Math.max(0, Number(trade.rating || 0))),
       session: String(trade.session || 'NY AM').slice(0, 40),
@@ -213,7 +213,7 @@ export async function deleteTradeDoc(userId: string, tradeId: string): Promise<v
   const safeId = sanitizeDocId(tradeId);
   const path = `users/${userId}/trades/${safeId}`;
   try {
-    await deleteDoc(doc(db, 'users', userId, 'trades', safeId));
+    await deleteDoc(doc(requireDb(), 'users', userId, 'trades', safeId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
@@ -228,10 +228,10 @@ export async function batchDeleteTradeDocs(
   try {
     for (let i = 0; i < tradeIds.length; i += 400) {
       const chunk = tradeIds.slice(i, i + 400);
-      const batch = writeBatch(db);
+      const batch = writeBatch(requireDb());
       chunk.forEach((id) => {
         const safeId = sanitizeDocId(id);
-        batch.delete(doc(db, 'users', userId, 'trades', safeId));
+        batch.delete(doc(requireDb(), 'users', userId, 'trades', safeId));
       });
       await batch.commit();
     }
@@ -249,10 +249,10 @@ export async function batchDeleteLedgerDocs(
   try {
     for (let i = 0; i < ledgerIds.length; i += 400) {
       const chunk = ledgerIds.slice(i, i + 400);
-      const batch = writeBatch(db);
+      const batch = writeBatch(requireDb());
       chunk.forEach((id) => {
         const safeId = sanitizeDocId(id);
-        batch.delete(doc(db, 'users', userId, 'ledger', safeId));
+        batch.delete(doc(requireDb(), 'users', userId, 'ledger', safeId));
       });
       await batch.commit();
     }
@@ -265,7 +265,7 @@ export async function createAccountDoc(userId: string, acc: PropAccount): Promis
   const safeId = sanitizeDocId(acc.id);
   const path = `users/${userId}/accounts/${safeId}`;
   try {
-    await setDoc(doc(db, 'users', userId, 'accounts', safeId), {
+    await setDoc(doc(requireDb(), 'users', userId, 'accounts', safeId), {
       ownerId: userId,
       name: String(acc.name || 'PROP-ACC').slice(0, 120),
       firm: String(acc.firm || 'MyFundedFutures').slice(0, 120),
@@ -313,7 +313,7 @@ export async function updateAccountDoc(
   if (patch.payoutsTotal !== undefined) payload.payoutsTotal = Math.max(0, Number(patch.payoutsTotal));
 
   try {
-    await updateDoc(doc(db, 'users', userId, 'accounts', safeId), payload);
+    await updateDoc(doc(requireDb(), 'users', userId, 'accounts', safeId), payload);
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -323,7 +323,7 @@ export async function deleteAccountDoc(userId: string, accountId: string): Promi
   const safeId = sanitizeDocId(accountId);
   const path = `users/${userId}/accounts/${safeId}`;
   try {
-    await deleteDoc(doc(db, 'users', userId, 'accounts', safeId));
+    await deleteDoc(doc(requireDb(), 'users', userId, 'accounts', safeId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
@@ -339,7 +339,7 @@ export async function createStackDoc(userId: string, stk: CopyStack): Promise<vo
   }));
 
   try {
-    await setDoc(doc(db, 'users', userId, 'stacks', safeId), {
+    await setDoc(doc(requireDb(), 'users', userId, 'stacks', safeId), {
       ownerId: userId,
       name: String(stk.name || 'Copy Stack').slice(0, 120),
       description: String(stk.description || '').slice(0, 500),
@@ -374,7 +374,7 @@ export async function updateStackDoc(
   }
 
   try {
-    await updateDoc(doc(db, 'users', userId, 'stacks', safeId), payload);
+    await updateDoc(doc(requireDb(), 'users', userId, 'stacks', safeId), payload);
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -384,7 +384,7 @@ export async function deleteStackDoc(userId: string, stackId: string): Promise<v
   const safeId = sanitizeDocId(stackId);
   const path = `users/${userId}/stacks/${safeId}`;
   try {
-    await deleteDoc(doc(db, 'users', userId, 'stacks', safeId));
+    await deleteDoc(doc(requireDb(), 'users', userId, 'stacks', safeId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
@@ -394,7 +394,7 @@ export async function createLedgerDoc(userId: string, entry: LedgerEntry): Promi
   const safeId = sanitizeDocId(entry.id);
   const path = `users/${userId}/ledger/${safeId}`;
   try {
-    await setDoc(doc(db, 'users', userId, 'ledger', safeId), {
+    await setDoc(doc(requireDb(), 'users', userId, 'ledger', safeId), {
       ownerId: userId,
       date: String(entry.date || '').slice(0, 20),
       account: String(entry.account || 'DEFAULT').slice(0, 120),
@@ -426,7 +426,7 @@ export async function updateLedgerDoc(
   if (patch.note !== undefined) payload.note = String(patch.note).slice(0, 500);
 
   try {
-    await updateDoc(doc(db, 'users', userId, 'ledger', safeId), payload);
+    await updateDoc(doc(requireDb(), 'users', userId, 'ledger', safeId), payload);
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -436,7 +436,7 @@ export async function deleteLedgerDoc(userId: string, entryId: string): Promise<
   const safeId = sanitizeDocId(entryId);
   const path = `users/${userId}/ledger/${safeId}`;
   try {
-    await deleteDoc(doc(db, 'users', userId, 'ledger', safeId));
+    await deleteDoc(doc(requireDb(), 'users', userId, 'ledger', safeId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
@@ -451,10 +451,10 @@ export async function batchCreateLedgerDocs(
   try {
     for (let i = 0; i < entries.length; i += 400) {
       const chunk = entries.slice(i, i + 400);
-      const batch = writeBatch(db);
+      const batch = writeBatch(requireDb());
       chunk.forEach((entry) => {
         const safeId = sanitizeDocId(entry.id);
-        batch.set(doc(db, 'users', userId, 'ledger', safeId), {
+        batch.set(doc(requireDb(), 'users', userId, 'ledger', safeId), {
           ownerId: userId,
           date: String(entry.date || new Date().toISOString().slice(0, 10)).slice(0, 20),
           account: String(entry.account || 'Prop Firm').slice(0, 120),
@@ -505,7 +505,7 @@ export async function createReviewDoc(
   const safeId = sanitizeDocId(review.id);
   const path = `users/${userId}/reviews/${safeId}`;
   try {
-    await setDoc(doc(db, 'users', userId, 'reviews', safeId), {
+    await setDoc(doc(requireDb(), 'users', userId, 'reviews', safeId), {
       ownerId: userId,
       kind: review.kind === 'weekly' ? 'weekly' : 'daily',
       startDate: String(review.startDate || '').slice(0, 20),
@@ -534,7 +534,7 @@ export async function updateReviewDoc(
   const safeId = sanitizeDocId(reviewId);
   const path = `users/${userId}/reviews/${safeId}`;
   try {
-    await updateDoc(doc(db, 'users', userId, 'reviews', safeId), {
+    await updateDoc(doc(requireDb(), 'users', userId, 'reviews', safeId), {
       startDate: String(review.startDate || '').slice(0, 20),
       endDate: String(review.endDate || review.startDate || '').slice(0, 20),
       title: String(review.title || '').slice(0, 200),
@@ -556,7 +556,7 @@ export async function deleteReviewDoc(userId: string, reviewId: string): Promise
   const safeId = sanitizeDocId(reviewId);
   const path = `users/${userId}/reviews/${safeId}`;
   try {
-    await deleteDoc(doc(db, 'users', userId, 'reviews', safeId));
+    await deleteDoc(doc(requireDb(), 'users', userId, 'reviews', safeId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
@@ -575,12 +575,12 @@ export async function clearAllUserWorkspaceData(
   for (const sub of subcollections) {
     const colPath = `users/${userId}/${sub}`;
     try {
-      const q = query(collection(db, 'users', userId, sub), where('ownerId', '==', userId));
+      const q = query(collection(requireDb(), 'users', userId, sub), where('ownerId', '==', userId));
       const snap = await getDocs(q);
       const docs = snap.docs;
       for (let i = 0; i < docs.length; i += 400) {
         const chunk = docs.slice(i, i + 400);
-        const batch = writeBatch(db);
+        const batch = writeBatch(requireDb());
         chunk.forEach((d) => batch.delete(d.ref));
         await batch.commit();
       }
@@ -614,7 +614,7 @@ export function subscribeToUserWorkspace(
   const userPath = `users/${userId}`;
   unsubs.push(
     onSnapshot(
-      doc(db, 'users', userId),
+      doc(requireDb(), 'users', userId),
       (snap) => {
         if (snap.exists()) {
           const data = snap.data();
@@ -638,7 +638,7 @@ export function subscribeToUserWorkspace(
   const tradesPath = `users/${userId}/trades`;
   unsubs.push(
     onSnapshot(
-      query(collection(db, 'users', userId, 'trades'), where('ownerId', '==', userId)),
+      query(collection(requireDb(), 'users', userId, 'trades'), where('ownerId', '==', userId)),
       (snap) => {
         const list: Trade[] = snap.docs.map((d) => {
           const data = d.data();
@@ -691,7 +691,7 @@ export function subscribeToUserWorkspace(
   const accountsPath = `users/${userId}/accounts`;
   unsubs.push(
     onSnapshot(
-      query(collection(db, 'users', userId, 'accounts'), where('ownerId', '==', userId)),
+      query(collection(requireDb(), 'users', userId, 'accounts'), where('ownerId', '==', userId)),
       (snap) => {
         const list: PropAccount[] = snap.docs.map((d) => {
           const data = d.data();
@@ -729,7 +729,7 @@ export function subscribeToUserWorkspace(
   const stacksPath = `users/${userId}/stacks`;
   unsubs.push(
     onSnapshot(
-      query(collection(db, 'users', userId, 'stacks'), where('ownerId', '==', userId)),
+      query(collection(requireDb(), 'users', userId, 'stacks'), where('ownerId', '==', userId)),
       (snap) => {
         const list: CopyStack[] = snap.docs.map((d) => {
           const data = d.data();
@@ -758,7 +758,7 @@ export function subscribeToUserWorkspace(
   const ledgerPath = `users/${userId}/ledger`;
   unsubs.push(
     onSnapshot(
-      query(collection(db, 'users', userId, 'ledger'), where('ownerId', '==', userId)),
+      query(collection(requireDb(), 'users', userId, 'ledger'), where('ownerId', '==', userId)),
       (snap) => {
         const list: LedgerEntry[] = snap.docs.map((d) => {
           const data = d.data();
@@ -788,7 +788,7 @@ export function subscribeToUserWorkspace(
   const reviewsPath = `users/${userId}/reviews`;
   unsubs.push(
     onSnapshot(
-      query(collection(db, 'users', userId, 'reviews'), where('ownerId', '==', userId)),
+      query(collection(requireDb(), 'users', userId, 'reviews'), where('ownerId', '==', userId)),
       (snap) => {
         const list: JournalReview[] = snap.docs.map((d) => {
           const data = d.data();

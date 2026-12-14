@@ -302,6 +302,11 @@ export default function App() {
 
   // Listen to Firebase Auth state changes & complete any standalone redirect sign-in
   useEffect(() => {
+    if (!auth) {
+      setAuthLoading(false);
+      return;
+    }
+
     void getRedirectResult(auth)
       .then((res) => {
         if (res?.user) {
@@ -527,6 +532,13 @@ export default function App() {
 
   const handleGoogleSignIn = async () => {
     if (signingIn) return;
+    if (!auth || !googleProvider) {
+      const msg =
+        'Cloud sign-in is not configured on this deployment yet. Add the VITE_FIREBASE_* variables in Vercel Environment Variables and redeploy, or use Local Mode below.';
+      setAuthError(msg);
+      notify(msg, 7500);
+      return;
+    }
     setSigningIn(true);
     setAuthError(null);
     try {
@@ -612,6 +624,12 @@ export default function App() {
     password: string
   ): Promise<AuthActionResult> => {
     setAuthError(null);
+    if (!auth) {
+      const msg =
+        'Cloud sign-in is not configured on this deployment yet. Add the VITE_FIREBASE_* variables in Vercel Environment Variables and redeploy, or use Local Mode.';
+      setAuthError(msg);
+      return { ok: false, error: msg };
+    }
     try {
       const cred = await signInWithEmailAndPassword(auth, email, password);
       setLocalGuestMode(false);
@@ -632,6 +650,12 @@ export default function App() {
     password: string
   ): Promise<AuthActionResult> => {
     setAuthError(null);
+    if (!auth) {
+      const msg =
+        'Cloud sign-up is not configured on this deployment yet. Add the VITE_FIREBASE_* variables in Vercel Environment Variables and redeploy, or use Local Mode.';
+      setAuthError(msg);
+      return { ok: false, error: msg };
+    }
     try {
       const cred = await createUserWithEmailAndPassword(auth, email, password);
       if (displayName.trim()) {
@@ -659,6 +683,12 @@ export default function App() {
 
   const handlePasswordReset = async (email: string): Promise<AuthActionResult> => {
     setAuthError(null);
+    if (!auth) {
+      const msg =
+        'Password reset requires Firebase configuration (VITE_FIREBASE_* environment variables).';
+      setAuthError(msg);
+      return { ok: false, error: msg };
+    }
     try {
       await sendPasswordResetEmail(auth, email);
       return {
@@ -674,7 +704,9 @@ export default function App() {
 
   const handleSignOut = async () => {
     try {
-      await signOut(auth);
+      if (auth) {
+        await signOut(auth);
+      }
       setLocalGuestMode(false);
       setWelcomeInitialMode('login');
       notify('Signed out — workspace remains cached locally.');

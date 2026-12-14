@@ -24,7 +24,7 @@
       "destination": "/api/index"
     },
     {
-      "source": "/((?!api/|auth/).*)",
+      "source": "/((?!api/|auth/|assets/).*)",
       "destination": "/index.html"
     }
   ]
