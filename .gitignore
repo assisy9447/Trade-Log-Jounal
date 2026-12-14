@@ -10,8 +10,7 @@ coverage/
 .env.*
 !.env.example
 
-# Firebase & cloud credential files
-firebase-applet-config.json
+# Cloud private credential files (Firebase web client config is public browser config)
 *service-account*.json
 *credentials*.json
 google-services.json

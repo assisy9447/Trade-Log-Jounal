@@ -18,12 +18,16 @@ interface FirebaseAppletConfig {
   measurementId?: string;
 }
 
-const localConfigModules = import.meta.glob<{ default: FirebaseAppletConfig }>(
-  '../firebase-applet-config.json',
-  { eager: true }
-);
-const localFirebaseConfig =
-  Object.values(localConfigModules)[0]?.default ?? null;
+const localConfigModules = import.meta.glob<
+  { default?: FirebaseAppletConfig } | FirebaseAppletConfig
+>('../firebase-applet-config.json', { eager: true });
+const rawLocalConfig = Object.values(localConfigModules)[0];
+const localFirebaseConfig: FirebaseAppletConfig | null =
+  rawLocalConfig && 'default' in rawLocalConfig && rawLocalConfig.default
+    ? rawLocalConfig.default
+    : rawLocalConfig && 'apiKey' in rawLocalConfig
+      ? (rawLocalConfig as FirebaseAppletConfig)
+      : null;
 
 const firebaseConfig: FirebaseAppletConfig = {
   apiKey:
@@ -75,6 +79,8 @@ if (isFirebaseConfigured) {
       ? getFirestore(appInstance, firebaseConfig.firestoreDatabaseId)
       : getFirestore(appInstance);
     googleProviderInstance = new GoogleAuthProvider();
+    googleProviderInstance.addScope('email');
+    googleProviderInstance.addScope('profile');
     googleProviderInstance.setCustomParameters({ prompt: 'select_account' });
   } catch (err) {
     console.warn('[Firebase] Initialization skipped:', err);
