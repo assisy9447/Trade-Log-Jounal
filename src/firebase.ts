@@ -1,11 +1,63 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
-import firebaseConfig from '../firebase-applet-config.json';
+
+interface FirebaseAppletConfig {
+  projectId: string;
+  appId: string;
+  apiKey: string;
+  authDomain: string;
+  firestoreDatabaseId?: string;
+  storageBucket?: string;
+  messagingSenderId?: string;
+  measurementId?: string;
+}
+
+const localConfigModules = import.meta.glob<{ default: FirebaseAppletConfig }>(
+  '../firebase-applet-config.json',
+  { eager: true }
+);
+const localFirebaseConfig =
+  Object.values(localConfigModules)[0]?.default ?? null;
+
+const firebaseConfig: FirebaseAppletConfig = {
+  apiKey:
+    (import.meta.env.VITE_FIREBASE_API_KEY as string | undefined)?.trim() ||
+    localFirebaseConfig?.apiKey ||
+    '',
+  authDomain:
+    (import.meta.env.VITE_FIREBASE_AUTH_DOMAIN as string | undefined)?.trim() ||
+    localFirebaseConfig?.authDomain ||
+    '',
+  projectId:
+    (import.meta.env.VITE_FIREBASE_PROJECT_ID as string | undefined)?.trim() ||
+    localFirebaseConfig?.projectId ||
+    '',
+  storageBucket:
+    (import.meta.env.VITE_FIREBASE_STORAGE_BUCKET as string | undefined)?.trim() ||
+    localFirebaseConfig?.storageBucket ||
+    '',
+  messagingSenderId:
+    (
+      import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID as string | undefined
+    )?.trim() ||
+    localFirebaseConfig?.messagingSenderId ||
+    '',
+  appId:
+    (import.meta.env.VITE_FIREBASE_APP_ID as string | undefined)?.trim() ||
+    localFirebaseConfig?.appId ||
+    '',
+  firestoreDatabaseId:
+    (import.meta.env.VITE_FIREBASE_DATABASE_ID as string | undefined)?.trim() ||
+    localFirebaseConfig?.firestoreDatabaseId ||
+    '',
+};
 
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+export const db = firebaseConfig.firestoreDatabaseId
+  ? getFirestore(app, firebaseConfig.firestoreDatabaseId)
+  : getFirestore(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 

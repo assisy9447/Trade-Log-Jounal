@@ -1,6 +1,14 @@
 .aistudio
+.env
+.env.*
 debug.keystore
 *.keystore
+*.jks
+*.p12
+*.pem
+*.key
+*service-account*.json
+*credentials*.json
 firestore.rules
 firebase-blueprint.json
 security_spec.md

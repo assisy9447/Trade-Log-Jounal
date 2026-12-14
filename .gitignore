@@ -4,5 +4,23 @@ dist/
 coverage/
 .DS_Store
 *.log
-.env*
+
+# Environment files & secrets (never push to GitHub)
+.env
+.env.*
 !.env.example
+
+# Firebase & cloud credential files
+firebase-applet-config.json
+*service-account*.json
+*credentials*.json
+google-services.json
+GoogleService-Info.plist
+
+# Private keys & keystores
+debug.keystore
+*.keystore
+*.jks
+*.p12
+*.pem
+*.key

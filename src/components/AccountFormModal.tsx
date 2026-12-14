@@ -79,19 +79,20 @@ const HYPERPROP_TIERS: HyperPropTierPreset[] = [
   { label: '$150K', size: 150000, target: 9000, maxDD: 4500, dailyLoss: 3000 },
 ];
 
-function isTrustedMessageOrigin(origin: string): boolean {
+function isTrustedMessageOrigin(
+  origin: string,
+  allowedCallbackUrl?: string
+): boolean {
   if (!origin) return false;
   if (origin === window.location.origin) return true;
-  try {
-    const parsed = new URL(origin);
-    return (
-      parsed.hostname.endsWith('.run.app') ||
-      parsed.hostname === 'localhost' ||
-      parsed.hostname === '127.0.0.1'
-    );
-  } catch {
-    return false;
+  if (allowedCallbackUrl) {
+    try {
+      return origin === new URL(allowedCallbackUrl).origin;
+    } catch {
+      return false;
+    }
   }
+  return false;
 }
 
 export function AccountFormModal({
@@ -248,7 +249,7 @@ export function AccountFormModal({
   useEffect(() => {
     if (isEditing) return;
     const handleMessage = async (event: MessageEvent) => {
-      if (!isTrustedMessageOrigin(event.origin)) return;
+      if (!isTrustedMessageOrigin(event.origin, brokerConfig?.tradovateCallbackUrl)) return;
       const payload = event.data;
       if (!payload || typeof payload !== 'object') return;
 
@@ -311,7 +312,7 @@ export function AccountFormModal({
 
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
-  }, [isEditing, existingNameSet, tradovateEnv]);
+  }, [isEditing, existingNameSet, tradovateEnv, brokerConfig?.tradovateCallbackUrl]);
 
   // --- Tradovate OAuth Popup ---
   const handleTradovateOAuth = async () => {

@@ -369,7 +369,7 @@ function renderOAuthCallbackHtml(
       (function() {
         var msg = ${safeJson};
         if (window.opener) {
-          window.opener.postMessage(msg, '*');
+          window.opener.postMessage(msg, window.location.origin);
           setTimeout(function() { window.close(); }, 350);
         }
       })();
